@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Estate Noël · 圣诞庄园沉浸空间</title>
+  <style>
+:root {
+  --glass-bg: rgba(18, 15, 13, 0.48);
+  --glass-bg-strong: rgba(16, 13, 11, 0.72);
+  --glass-border: rgba(255, 245, 230, 0.16);
+  --glass-highlight: rgba(255, 255, 255, 0.14);
+  --text-primary: rgba(255, 250, 242, 0.95);
+  --text-secondary: rgba(242, 232, 215, 0.68);
+  --accent-gold: #e6c687;
+  --accent-warm: #f6e6c4;
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0d0a08;
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  touch-action: none;
+}
+
+#canvas-root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#canvas-root:active {
+  cursor: grabbing;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Apple Liquid Glass Material */
+.glass-surface {
+  background: var(--glass-bg);
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  border: 0.5px solid var(--glass-border);
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.32),
+    inset 0 0.5px 0 var(--glass-highlight);
+}
+
+/* Loading Veil */
+.loading-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, #241913 0%, #0d0907 78%);
+  transition: opacity 0.65s var(--spring), visibility 0.65s;
+}
+
+.loading-veil.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loading-card {
+  text-align: center;
+  width: min(320px, 82vw);
+}
+
+.loading-crest {
+  font-size: 24px;
+  color: var(--accent-gold);
+  margin-bottom: 10px;
+}
+
+.loading-title {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  color: var(--accent-warm);
+}
+
+.loading-subtitle {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.loading-bar {
+  margin-top: 22px;
+  height: 2px;
+  border-radius: 99px;
+  background: rgba(255, 245, 230, 0.14);
+  overflow: hidden;
+}
+
+.loading-bar-fill {
+  height: 100%;
+  width: 18%;
+  background: linear-gradient(90deg, #c69a52, #f7e4bc);
+  transition: width 0.35s var(--spring);
+}
+
+/* Portrait Orientation Guard */
+.portrait-guard {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 8, 7, 0.84);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  padding: 24px;
+}
+
+.portrait-card {
+  max-width: 310px;
+  text-align: center;
+  padding: 32px 24px;
+  border-radius: 26px;
+  background: rgba(28, 22, 18, 0.72);
+  border: 0.5px solid var(--glass-border);
+}
+
+.rotate-icon {
+  color: var(--accent-gold);
+  margin-bottom: 14px;
+  animation: gentleRotate 2.4s var(--spring) infinite;
+}
+
+@keyframes gentleRotate {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.portrait-card h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.portrait-card p {
+  margin: 0 0 20px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.glass-btn-subtle {
+  background: rgba(255, 245, 230, 0.1);
+  border: 0.5px solid var(--glass-border);
+  color: var(--text-primary);
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* HUD Frame */
+.hud {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 16px 8px 13px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-gold);
+  box-shadow: 0 0 10px rgba(230, 198, 135, 0.85);
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.brand-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.hud-actions {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 1;
+}
+
+.hud-actions::-webkit-scrollbar {
+  display: none;
+}
+
+.icon-pill, .icon-only {
+  appearance: none;
+  color: var(--text-primary);
+  height: 36px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.2s var(--spring), background 0.2s, border-color 0.2s;
+}
+
+.icon-pill {
+  padding: 0 14px;
+}
+
+.icon-only {
+  width: 36px;
+  padding: 0;
+}
+
+.icon-pill:hover, .icon-only:hover {
+  background: rgba(36, 29, 24, 0.68);
+  border-color: rgba(230, 198, 135, 0.38);
+}
+
+.icon-pill:active, .icon-only:active {
+  transform: scale(0.96);
+}
+
+.icon-pill.active, .icon-only.active {
+  background: rgba(230, 198, 135, 0.22);
+  border-color: rgba(230, 198, 135, 0.55);
+  color: var(--accent-warm);
+}
+
+/* Hover Tooltip & Event Toast */
+.hover-pill {
+  position: fixed;
+  z-index: 25;
+  pointer-events: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--accent-warm);
+  transform: translate(-50%, -140%);
+  white-space: nowrap;
+}
+
+/* Floating Tree Blessing Pills (Triggered when shaking the Christmas tree!) */
+.blessing-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 28;
+  overflow: hidden;
+}
+
+.blessing-float {
+  position: absolute;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(24, 18, 14, 0.62);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 0.5px solid rgba(235, 202, 136, 0.42);
+  color: #faecd0;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
+  animation: blessingRise 2.6s var(--spring) forwards;
+}
+
+@keyframes blessingRise {
+  0% { opacity: 0; transform: translate(-50%, 16px) scale(0.88); }
+  16% { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+  75% { opacity: 0.96; transform: translate(-50%, -74px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -115px) scale(0.96); }
+}
+
+.event-toast {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--accent-warm);
+  max-width: min(520px, 86vw);
+  text-align: center;
+  pointer-events: none;
+  animation: toastIn 0.35s var(--spring);
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Bottom Bar */
+.hud-bottom {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.view-dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.view-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s, background 0.25s var(--spring);
+}
+
+.dock-btn:hover {
+  color: var(--text-primary);
+}
+
+.dock-btn.active {
+  background: rgba(245, 232, 208, 0.18);
+  color: var(--accent-warm);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.2);
+}
+
+.desktop-hint {
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+}
+
+/* On-Screen Apple-Glass Directional D-Pad Movement Keys (Always easy on Mobile Landscape & Touch!) */
+.dpad-zone {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  z-index: 26;
+}
+
+.dpad-mid {
+  display: flex;
+  gap: 5px;
+}
+
+.dpad-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  color: var(--text-primary);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.14s var(--spring), background 0.14s;
+}
+
+.dpad-btn:active,
+.dpad-btn.pressed {
+  transform: scale(0.92);
+  background: rgba(230, 198, 135, 0.34);
+  border-color: rgba(230, 198, 135, 0.65);
+  color: var(--accent-warm);
+}
+
+/* Zoom In / Out Control Pill */
+.zoom-pill {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  gap: 2px;
+  z-index: 26;
+}
+
+.zoom-btn,
+.zoom-val {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  height: 30px;
+  border-radius: 999px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.16s;
+}
+
+.zoom-btn {
+  width: 30px;
+  font-size: 16px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zoom-val {
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-warm);
+}
+
+.zoom-btn:hover,
+.zoom-val:hover {
+  background: rgba(255, 245, 230, 0.14);
+}
+
+/* Virtual Thumb Joystick (Always accessible on Mobile Landscape & Desktop!) */
+.joystick-zone {
+  position: fixed;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 26;
+}
+
+.joystick-base {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(230, 198, 135, 0.18);
+}
+
+.joystick-knob {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255, 250, 240, 0.92), rgba(214, 178, 108, 0.62));
+  border: 0.5px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+  transform: translate(0px, 0px);
+  transition: transform 0.06s linear;
+}
+
+.joystick-hint {
+  font-size: 10px;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+}
+
+/* 3D Flippable Polaroid Photo Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 8, 7, 0.62);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  padding: 18px;
+}
+
+.photo-stage {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.nav-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--text-primary);
+  font-size: 24px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.polaroid-scene {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  perspective: 1100px;
+  animation: popToFront 0.55s var(--spring);
+}
+
+@keyframes popToFront {
+  0% {
+    opacity: 0;
+    transform: translateY(72px) scale(0.42) rotateX(18deg) rotateY(-20deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotateX(0deg) rotateY(0deg);
+  }
+}
+
+.polaroid-card {
+  width: min(320px, 68vw);
+  height: min(395px, 68vh);
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.72s var(--spring);
+  cursor: pointer;
+}
+
+.polaroid-card.flipped {
+  transform: rotateY(180deg);
+}
+
+.polaroid-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #faf6ee 0%, #f1e9dc 100%);
+  color: #2c2119;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+  padding: 16px 16px 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.polaroid-image-wrap {
+  flex: 1;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #241a13;
+}
+
+.polaroid-image-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.polaroid-footer {
+  padding-top: 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.polaroid-caption {
+  font-size: 16px;
+  font-weight: 600;
+  color: #2b1e15;
+}
+
+.polaroid-date {
+  font-size: 12px;
+  color: #826d5a;
+  font-variant-numeric: tabular-nums;
+}
+
+.polaroid-back {
+  transform: rotateY(180deg);
+  justify-content: space-between;
+  padding: 28px 26px;
+  border: 1px solid rgba(180, 148, 98, 0.35);
+}
+
+.back-ornament {
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: #9e7a43;
+  font-weight: 600;
+}
+
+.back-message {
+  font-size: 15px;
+  line-height: 1.85;
+  color: #36281e;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.back-sign {
+  text-align: right;
+  font-size: 12.5px;
+  color: #826d5a;
+}
+
+.polaroid-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.pill-action {
+  color: var(--text-primary);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pill-action.primary {
+  background: rgba(230, 198, 135, 0.26);
+  border-color: rgba(230, 198, 135, 0.55);
+  color: var(--accent-warm);
+}
+
+/* Apple Liquid Glass Surprise / Easter Egg Card */
+.egg-card {
+  width: min(390px, 88vw);
+  padding: 28px 26px 22px;
+  border-radius: 26px;
+  background: rgba(24, 19, 16, 0.78);
+  text-align: center;
+  animation: eggPop 0.42s var(--spring);
+}
+
+@keyframes eggPop {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.egg-eyebrow {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--accent-gold);
+  text-transform: uppercase;
+}
+
+.egg-icon {
+  font-size: 38px;
+  margin: 12px 0 8px;
+  filter: drop-shadow(0 6px 18px rgba(230, 198, 135, 0.35));
+}
+
+.egg-title {
+  margin: 0 0 10px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent-warm);
+}
+
+.egg-body {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: rgba(250, 242, 230, 0.86);
+}
+
+.egg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 0.5px solid var(--glass-border);
+}
+
+.egg-progress {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hero Gift Christmas Letter */
+.letter-paper {
+  position: relative;
+  width: min(680px, 92vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: linear-gradient(160deg, #faf5ea 0%, #efe6d4 100%);
+  color: #2b1f16;
+  padding: 28px 30px;
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(196, 160, 102, 0.45);
+  animation: letterFlyIn 0.52s var(--spring);
+}
+
+@keyframes letterFlyIn {
+  0% {
+    opacity: 0;
+    transform: translateY(58px) scale(0.76);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.letter-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(43, 31, 22, 0.08);
+  color: #2b1f16;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.letter-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.wax-seal {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #a5242c, #691118);
+  color: #f5dfb0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(105, 17, 24, 0.4);
+  flex-shrink: 0;
+}
+
+.letter-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.letter-body-grid {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.letter-photo-frame {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 6px solid #fffdf9;
+  box-shadow: 0 10px 26px rgba(43, 31, 22, 0.18);
+  aspect-ratio: 1 / 1;
+}
+
+.letter-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.letter-copy p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.85;
+  white-space: pre-wrap;
+  color: #3a2a1e;
+}
+
+.letter-signature {
+  margin-top: 18px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  color: #7d5b34;
+}
+
+/* Customization Studio Drawer */
+.studio-drawer {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(410px, calc(100vw - 24px));
+  z-index: 70;
+  border-radius: 24px;
+  background: var(--glass-bg-strong);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: drawerIn 0.35s var(--spring);
+}
+
+@keyframes drawerIn {
+  from { opacity: 0; transform: translateX(26px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.studio-header {
+  padding: 18px 20px 12px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-bottom: 0.5px solid var(--glass-border);
+}
+
+.studio-header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.studio-header p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.icon-close {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0.5px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.template-bar {
+  display: flex;
+  gap: 6px;
+  padding: 9px 16px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 0.5px solid var(--glass-border);
+}
+
+.template-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.tpl-pill {
+  border: 0.5px solid var(--glass-border);
+  background: rgba(255, 250, 242, 0.05);
+  color: var(--text-secondary);
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.2s var(--spring);
+}
+
+.tpl-pill.active {
+  background: rgba(230, 198, 135, 0.24);
+  border-color: rgba(230, 198, 135, 0.58);
+  color: var(--accent-warm);
+}
+
+.cloud-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(230, 198, 135, 0.1);
+  border: 0.5px solid rgba(230, 198, 135, 0.35);
+}
+
+.cloud-link-box input {
+  width: 100%;
+  border-radius: 8px;
+  border: 0.5px solid var(--glass-border);
+  background: rgba(12, 10, 8, 0.65);
+  color: var(--accent-warm);
+  font-size: 11.5px;
+  padding: 7px 9px;
+}
+
+.studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 10px 16px;
+  border-bottom: 0.5px solid var(--glass-border);
+}
+
+.studio-tab {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 7px 6px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.studio-tab.active {
+  background: rgba(230, 198, 135, 0.2);
+  color: var(--accent-warm);
+}
+
+.studio-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px 20px;
+  user-select: text;
+  touch-action: pan-y;
+}
+
+.upload-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.upload-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #d7af64, #b98b3e);
+  color: #1c130b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.upload-tip {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.photo-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.photo-editor-item {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 250, 242, 0.05);
+  border: 0.5px solid var(--glass-border);
+}
+
+.photo-thumb-btn {
+  position: relative;
+  width: 64px;
+  height: 76px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 0.5px solid rgba(230, 198, 135, 0.35);
+  padding: 0;
+  cursor: pointer;
+  background: #231912;
+}
+
+.photo-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.photo-thumb-btn span {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-size: 10px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  padding: 2px 0;
+  text-align: center;
+}
+
+.photo-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.photo-fields input,
+.field-group input,
+.field-group textarea {
+  width: 100%;
+  border-radius: 9px;
+  border: 0.5px solid rgba(255, 245, 230, 0.18);
+  background: rgba(12, 10, 8, 0.55);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  padding: 7px 10px;
+  outline: none;
+}
+
+.photo-fields input:focus,
+.field-group input:focus,
+.field-group textarea:focus {
+  border-color: var(--accent-gold);
+}
+
+.field-group {
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.field-group label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.stocking-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.deliver-card {
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 250, 242, 0.05);
+  border: 0.5px solid var(--glass-border);
+}
+
+.deliver-card h4 {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  color: var(--accent-warm);
+}
+
+.deliver-card p {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.deliver-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.secondary-btn, .danger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.secondary-btn {
+  border: 0.5px solid var(--glass-border);
+  background: rgba(255, 250, 242, 0.08);
+  color: var(--text-primary);
+}
+
+.danger-btn {
+  border: 0.5px solid rgba(220, 90, 90, 0.35);
+  background: rgba(160, 35, 35, 0.22);
+  color: #f6b4b4;
+}
+
+.deliver-note {
+  margin-top: 12px !important;
+  font-size: 11.5px !important;
+}
+
+/* Mobile Landscape & Coarse Pointer Optimization */
+@media (pointer: coarse), (max-height: 540px) {
+  .desktop-hint {
+    display: none;
+  }
+  .hud {
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  .brand-pill {
+    padding: 5px 11px;
+  }
+  .brand-title {
+    font-size: 11px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .icon-pill {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+  .icon-only {
+    width: 30px;
+    height: 30px;
+  }
+  .joystick-base {
+    width: 74px;
+    height: 74px;
+  }
+  .joystick-knob {
+    width: 32px;
+    height: 32px;
+  }
+  .joystick-zone {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .zoom-pill {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: max(10px, env(safe-area-inset-right));
+  }
+  .dock-btn {
+    padding: 5px 8.5px;
+    font-size: 11px;
+  }
+  .view-dock {
+    max-width: calc(100vw - 232px);
+    margin-left: 98px;
+    margin-right: 114px;
+  }
+  .letter-body-grid {
+    grid-template-columns: 1fr;
+  }
+  .letter-photo-frame {
+    max-width: 160px;
+    margin: 0 auto;
+  }
+}
+
+</style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./three.module.min.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="canvas-root" aria-label="3D 圣诞庄园交互空间"></div>
+
+  <!-- Loading Veil -->
+  <div id="loading-veil" class="loading-veil">
+    <div class="loading-card">
+      <div class="loading-crest">✦</div>
+      <div class="loading-title">ESTATE NOËL</div>
+      <div class="loading-subtitle">正在点亮壁炉与圣诞树灯火…</div>
+      <div class="loading-bar"><div id="loading-progress" class="loading-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Mobile Portrait Orientation Prompt -->
+  <div id="portrait-guard" class="portrait-guard hidden" role="dialog" aria-modal="true">
+    <div class="portrait-card">
+      <div class="rotate-icon" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="54" height="54" fill="none">
+          <rect x="20" y="10" width="24" height="44" rx="5" stroke="currentColor" stroke-width="2.2"/>
+          <circle cx="32" cy="48" r="1.8" fill="currentColor"/>
+          <path d="M49 24c4 4 4 12 0 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M51 37l-2 3.5-3.5-1.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h2>横屏开启沉浸圣诞庄园</h2>
+      <p>旋转手机至横屏，以电影宽画幅自由漫步大厅、点亮彩灯、翻看家人回忆照片。</p>
+      <button id="dismiss-portrait-btn" class="glass-btn-subtle" type="button">先在竖屏浏览</button>
+    </div>
+  </div>
+
+  <!-- Apple-Style Liquid Glass HUD -->
+  <div id="hud" class="hud">
+    <!-- Top Bar -->
+    <header class="hud-top">
+      <div class="brand-pill glass-surface">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div class="brand-text">
+          <span id="hud-title" class="brand-title">ESTATE NOËL · 圣诞庄园</span>
+          <span id="hud-subtitle" class="brand-sub">致最爱的家人 · 2026</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-sit" class="icon-pill glass-surface" type="button" title="坐上沙发小憩烤壁炉、看圣诞树">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 11V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/>
+            <path d="M2 11h20v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>
+            <path d="M6 19v2M18 19v2"/>
+          </svg>
+          <span id="sit-label">坐上沙发</span>
+        </button>
+
+        <button id="btn-float" class="icon-pill glass-surface" type="button" title="开启魔法失重悬浮模式">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>
+          </svg>
+          <span id="float-label">奇幻悬浮</span>
+        </button>
+
+        <button id="btn-lanterns" class="icon-pill glass-surface" type="button" title="在雪夜庭院放飞中式许愿天灯">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 5h10l1.5 9.5a5 5 0 0 1-5 5.5h-3a5 5 0 0 1-5-5.5L7 5z"/>
+            <path d="M9 5V3h6v2"/>
+          </svg>
+          <span>放飞天灯</span>
+        </button>
+
+        <button id="btn-customize" class="icon-pill glass-surface" type="button" title="定制照片与祝福">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="3"/>
+            <circle cx="8.5" cy="10.5" r="1.5"/>
+            <path d="M21 15l-5-5L5 19"/>
+          </svg>
+          <span>定制照片</span>
+        </button>
+
+        <button id="btn-mood" class="icon-pill glass-surface" type="button" title="切换室内光影氛围">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          <span id="mood-label">暖金经典</span>
+        </button>
+
+        <button id="btn-tour" class="icon-pill glass-surface" type="button" title="电影级自动运镜导览">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+          </svg>
+          <span id="tour-label">电影导览</span>
+        </button>
+
+        <button id="btn-audio" class="icon-only glass-surface" type="button" title="开启/静音圣诞八音盒与壁炉声" aria-label="声音开关">
+          <svg id="audio-icon-off" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+          <svg id="audio-icon-on" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating Hover / Interactive Hint -->
+    <div id="hover-pill" class="hover-pill glass-surface hidden"></div>
+
+    <!-- Floating Tree Blessing Layer -->
+    <div id="blessing-layer" class="blessing-layer" aria-hidden="true"></div>
+
+    <!-- Subtle Event Toast -->
+    <div id="event-toast" class="event-toast glass-surface hidden"></div>
+
+    <!-- Bottom Controls -->
+    <footer class="hud-bottom">
+      <!-- Sleek Apple Liquid Glass Virtual Thumb Joystick (360° Smooth Analog Walking on Phone & Desktop!) -->
+      <div id="joystick-zone" class="joystick-zone" aria-label="360度漫步摇杆">
+        <div id="joystick-base" class="joystick-base glass-surface">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+        <span class="joystick-hint">摇杆漫步</span>
+      </div>
+
+      <!-- Zoom In / Out Control Pill (Desktop + Mobile Pinch/Button Support!) -->
+      <div class="zoom-pill glass-surface" aria-label="画面缩放控制">
+        <button id="btn-zoom-out" class="zoom-btn" type="button" title="缩小视野">−</button>
+        <button id="btn-zoom-reset" class="zoom-val" type="button" title="重置默认比例">100%</button>
+        <button id="btn-zoom-in" class="zoom-btn" type="button" title="放大画面">＋</button>
+      </div>
+
+      <!-- Camera Viewpoints Dock -->
+      <nav class="view-dock glass-surface" aria-label="快捷视角切换">
+        <button class="dock-btn active" data-view="overview" type="button">全景大厅</button>
+        <button class="dock-btn" data-view="tree" type="button">圣诞树</button>
+        <button class="dock-btn" data-view="photos" type="button">回忆照片</button>
+        <button class="dock-btn" data-view="fireplace" type="button">壁炉暖意</button>
+        <button class="dock-btn" data-view="gifts" type="button">惊喜礼盒</button>
+        <button class="dock-btn" data-view="library" type="button">书架画廊</button>
+        <button class="dock-btn" data-view="balcony" type="button">二楼俯瞰</button>
+        <button class="dock-btn" data-view="lounge" type="button">沙发酒廊</button>
+        <button class="dock-btn" data-view="terrace" type="button">雪夜庭院</button>
+      </nav>
+
+      <!-- Desktop Hint Capsule -->
+      <div id="desktop-hint" class="desktop-hint glass-surface">
+        左侧摇杆 / WASD 漫步（可上二楼、推门踩雪、点沙发坐下）· 滚轮/双指缩放画面
+      </div>
+    </footer>
+  </div>
+
+  <!-- 3D Flippable Polaroid Photo Modal -->
+  <div id="photo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="photo-stage">
+      <button id="photo-prev" class="nav-circle glass-surface" type="button" aria-label="上一张">‹</button>
+      <div class="polaroid-scene">
+        <div id="polaroid-card" class="polaroid-card">
+          <div class="polaroid-face polaroid-front">
+            <div class="polaroid-image-wrap">
+              <img id="polaroid-img" alt="圣诞回忆照片" />
+            </div>
+            <div class="polaroid-footer">
+              <div id="polaroid-caption" class="polaroid-caption">冬夜暖茶时光</div>
+              <div id="polaroid-date" class="polaroid-date">2026.12.24</div>
+            </div>
+          </div>
+          <div class="polaroid-face polaroid-back">
+            <div class="back-ornament">✦ CHRISTMAS MEMORY ✦</div>
+            <p id="polaroid-message" class="back-message"></p>
+            <div id="polaroid-sign" class="back-sign"></div>
+          </div>
+        </div>
+        <div class="polaroid-controls">
+          <button id="btn-flip-card" class="pill-action glass-surface" type="button">翻转查看背面寄语</button>
+          <button id="btn-replace-this-photo" class="pill-action glass-surface" type="button">替换此照片</button>
+          <button id="btn-close-photo" class="pill-action glass-surface primary" type="button">返回庄园</button>
+        </div>
+      </div>
+      <button id="photo-next" class="nav-circle glass-surface" type="button" aria-label="下一张">›</button>
+    </div>
+  </div>
+
+  <!-- Apple-Style Liquid Glass Surprise / Easter Egg Card Modal -->
+  <div id="egg-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="egg-card glass-surface">
+      <div id="egg-eyebrow" class="egg-eyebrow">CHRISTMAS SURPRISE</div>
+      <div id="egg-icon" class="egg-icon">🎁</div>
+      <h3 id="egg-title" class="egg-title">圣诞彩蛋</h3>
+      <p id="egg-body" class="egg-body"></p>
+      <div class="egg-footer">
+        <span id="egg-progress" class="egg-progress">已探索彩蛋 1 / 20</span>
+        <button id="btn-close-egg" class="pill-action glass-surface primary" type="button">收下这份惊喜</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hero Gift Christmas Letter Modal -->
+  <div id="letter-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="letter-paper">
+      <button id="btn-close-letter" class="letter-close" type="button" aria-label="关闭信件">×</button>
+      <div class="letter-header">
+        <span class="wax-seal">NOËL</span>
+        <h2 id="letter-title">给最亲爱的家人</h2>
+      </div>
+      <div class="letter-body-grid">
+        <div class="letter-photo-frame">
+          <img id="letter-photo" alt="压轴合照" />
+        </div>
+        <div class="letter-copy">
+          <p id="letter-content"></p>
+          <div id="letter-signature" class="letter-signature"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Customization Studio Drawer -->
+  <aside id="studio-drawer" class="studio-drawer glass-surface hidden" role="dialog" aria-modal="true">
+    <div class="studio-header">
+      <div>
+        <h3>定制你的专属圣诞庄园</h3>
+        <p>适配情侣 / 家人 / 长辈 / 挚友，照片同步挂上树、壁炉与桌面相框</p>
+      </div>
+      <button id="btn-close-studio" class="icon-close" type="button" aria-label="关闭面板">×</button>
+    </div>
+
+    <!-- Universal Audience Quick Templates -->
+    <div class="template-bar">
+      <button class="tpl-pill active" data-tpl="universal" type="button">通用暖冬</button>
+      <button class="tpl-pill" data-tpl="couple" type="button">情侣浪漫</button>
+      <button class="tpl-pill" data-tpl="family" type="button">温馨家人</button>
+      <button class="tpl-pill" data-tpl="elders" type="button">敬爱长辈</button>
+      <button class="tpl-pill" data-tpl="friends" type="button">挚友闺蜜</button>
+    </div>
+
+    <div class="studio-tabs">
+      <button class="studio-tab active" data-tab="photos" type="button">照片挂件 (8)</button>
+      <button class="studio-tab" data-tab="texts" type="button">标题与信件</button>
+      <button class="studio-tab" data-tab="deliver" type="button">打包与交付</button>
+    </div>
+
+    <div class="studio-content">
+      <!-- Tab 1: Photos -->
+      <section id="tab-photos" class="studio-panel">
+        <div class="upload-banner">
+          <label class="upload-btn-primary">
+            <input id="batch-upload-input" type="file" accept="image/*" multiple hidden />
+            批量上传多张照片（自动压缩优化）
+          </label>
+          <span class="upload-tip">支持手机相册多选，前 3 张同步挂入书架画廊大相框</span>
+        </div>
+        <div id="photo-editor-list" class="photo-editor-list"></div>
+      </section>
+
+      <!-- Tab 2: Texts -->
+      <section id="tab-texts" class="studio-panel hidden">
+        <div class="field-group">
+          <label for="input-estate-title">庄园主标题</label>
+          <input id="input-estate-title" type="text" maxlength="32" />
+        </div>
+        <div class="field-group">
+          <label for="input-estate-subtitle">副标题 / 赠予对象</label>
+          <input id="input-estate-subtitle" type="text" maxlength="40" />
+        </div>
+        <div class="field-group">
+          <label for="input-letter-title">压轴礼盒信件标题</label>
+          <input id="input-letter-title" type="text" maxlength="32" />
+        </div>
+        <div class="field-group">
+          <label for="input-letter-body">压轴礼盒圣诞长信</label>
+          <textarea id="input-letter-body" rows="5"></textarea>
+        </div>
+        <div class="field-group">
+          <label for="input-letter-sign">落款署名</label>
+          <input id="input-letter-sign" type="text" maxlength="40" />
+        </div>
+        <div class="field-group">
+          <label>壁炉圣诞袜彩蛋纸条（5 只）</label>
+          <div id="stocking-inputs" class="stocking-inputs"></div>
+        </div>
+        <button id="btn-save-texts" class="upload-btn-primary" type="button">立即应用到 3D 场景</button>
+      </section>
+
+      <!-- Tab 3: Delivery / Cross-Device Photo Sharing -->
+      <section id="tab-deliver" class="studio-panel hidden">
+        <div class="deliver-card">
+          <h4>让对方在手机上看到你的专属照片</h4>
+          <p>上传的照片默认只保存在当前设备草稿中。要让收礼人打开链接就能看到你们的回忆照片，支持以下两种正式交付方式：</p>
+
+          <div class="field-group">
+            <label for="input-cloud-endpoint">方式 1：云端分享接口（填入已部署的 Cloudflare Worker / OSS 接口）</label>
+            <input id="input-cloud-endpoint" type="url" placeholder="https://gift-api.你的域名.com/api/gift" />
+          </div>
+          <div class="deliver-actions">
+            <button id="btn-publish-cloud" class="upload-btn-primary" type="button">上传照片并生成跨设备分享链接</button>
+            <div id="cloud-link-box" class="cloud-link-box hidden">
+              <input id="cloud-link-output" type="text" readonly />
+              <button id="btn-copy-cloud-link" class="secondary-btn" type="button">复制链接发给对方</button>
+            </div>
+            <button id="btn-export-json" class="secondary-btn" type="button">方式 2：导出含照片配置文件 (estate-config.json)</button>
+            <label class="secondary-btn">
+              <input id="import-json-input" type="file" accept="application/json" hidden />
+              导入已有配置文件 (.json)
+            </label>
+            <button id="btn-copy-share" class="secondary-btn" type="button">仅分享文字与祝福链接（无图极速版）</button>
+            <button id="btn-reset-default" class="danger-btn" type="button">恢复当前模板默认内容</button>
+          </div>
+          <p class="deliver-note">商业交付说明：项目根目录已自带免费版 <code>cloudflare-worker-share.js</code>；也可直接把导出的 <code>estate-config.json</code> 放进客户专属部署路径，对方微信横屏打开即可看到所有上传的照片与寄语。</p>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <input id="single-photo-input" type="file" accept="image/*" hidden />
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
