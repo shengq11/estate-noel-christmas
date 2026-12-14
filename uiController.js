@@ -25,6 +25,8 @@ export function initUIController(app) {
     moodLabel: document.getElementById('mood-label'),
     btnTour: document.getElementById('btn-tour'),
     tourLabel: document.getElementById('tour-label'),
+    btnOrient: document.getElementById('btn-orient'),
+    orientLabel: document.getElementById('orient-label'),
     btnAudio: document.getElementById('btn-audio'),
     audioOff: document.getElementById('audio-icon-off'),
     audioOn: document.getElementById('audio-icon-on'),
@@ -117,12 +119,16 @@ export function initUIController(app) {
     const pill = document.createElement('div');
     pill.className = 'blessing-float';
     pill.textContent = text;
-    const x = clientX
-      ? Math.max(120, Math.min(window.innerWidth - 120, clientX + (Math.random() - 0.5) * 140))
-      : window.innerWidth * (0.28 + Math.random() * 0.44);
-    const y = clientY
-      ? Math.max(120, Math.min(window.innerHeight - 130, clientY - 20))
-      : window.innerHeight * (0.38 + Math.random() * 0.22);
+    const size = app.getStageSize ? app.getStageSize() : { width: window.innerWidth, height: window.innerHeight };
+    const pt = clientX != null && clientY != null && app.clientToStage
+      ? app.clientToStage(clientX, clientY)
+      : null;
+    const x = pt
+      ? Math.max(110, Math.min(size.width - 110, pt.x + (Math.random() - 0.5) * 140))
+      : size.width * (0.28 + Math.random() * 0.44);
+    const y = pt
+      ? Math.max(100, Math.min(size.height - 110, pt.y - 20))
+      : size.height * (0.38 + Math.random() * 0.22);
     pill.style.left = `${x}px`;
     pill.style.top = `${y}px`;
     els.blessingLayer.appendChild(pill);
@@ -134,9 +140,10 @@ export function initUIController(app) {
       els.hoverPill.classList.add('hidden');
       return;
     }
+    const pt = app.clientToStage ? app.clientToStage(x, y) : { x, y };
     els.hoverPill.textContent = label;
-    els.hoverPill.style.left = `${x}px`;
-    els.hoverPill.style.top = `${y}px`;
+    els.hoverPill.style.left = `${pt.x}px`;
+    els.hoverPill.style.top = `${pt.y}px`;
     els.hoverPill.classList.remove('hidden');
   }
 
@@ -344,6 +351,13 @@ export function initUIController(app) {
     els.btnTour.classList.toggle('active', active);
     els.tourLabel.textContent = active ? '停止导览' : '电影导览';
     if (active) showToast('电影级环绕运镜已开启，可直接录屏分享');
+  });
+
+  els.btnOrient?.addEventListener('click', () => {
+    const res = app.cycleOrientation();
+    if (els.orientLabel) els.orientLabel.textContent = res.short;
+    els.btnOrient.classList.toggle('active', res.mode !== 'auto');
+    showToast(`🔄 ${res.toast}`, 3000);
   });
 
   els.btnAudio.addEventListener('click', () => {

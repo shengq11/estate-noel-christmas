@@ -17,25 +17,62 @@ const MOODS = [
   { key: 'aurora', label: '极光雪夜', exposure: 1.04, ambient: 0.24, chand: 2.9 },
 ];
 
-// --- True Auto-Forced Mobile Landscape Stage Helpers (Solves iOS/WeChat Portrait Lock!) ---
+// --- Smart Device-Aware Orientation & Forced Landscape Stage Helpers ---
+// Desktop/Laptop (even in narrow split-screen windows) NEVER auto-rotates;
+// Mobile phones (iOS/Android/WeChat) auto-rotate to landscape when held portrait,
+// AND any device can manually toggle Auto / Upright 0° / Landscape +90° / Reverse -90°.
+let orientationMode = 'auto'; // 'auto' | 'upright' | 'cw' | 'ccw'
+let currentRotation = 0; // 0 | 90 | -90
+let currentStageWidth = window.innerWidth;
+let currentStageHeight = window.innerHeight;
+
+function detectPhoneDevice() {
+  const ua = navigator.userAgent || '';
+  const isPhoneUA = /Android.*Mobile|iPhone|iPod|Windows Phone|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isWeChatMobile = /MicroMessenger/i.test(ua) && !/MacWechat|WindowsWechat/i.test(ua);
+  const isCoarseTouch = window.matchMedia && window.matchMedia('(pointer: coarse) and (hover: none)').matches;
+  const smallPhysicalScreen = Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 560;
+  return isPhoneUA || isWeChatMobile || (isCoarseTouch && smallPhysicalScreen);
+}
+
+function resolveAutoRotation(vw, vh) {
+  // Desktop computers & tablets stay upright (0°) regardless of narrow window aspect ratio.
+  if (!detectPhoneDevice()) return 0;
+  // Phones held portrait auto-rotate +90° into full-screen landscape; native landscape stays 0°.
+  return vw < vh ? 90 : 0;
+}
+
 function computeStageMetrics() {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const forceLandscape = vw < vh && vw <= 960;
-  document.body.classList.toggle('force-landscape', forceLandscape);
+  let rot = 0;
+  if (orientationMode === 'cw') rot = 90;
+  else if (orientationMode === 'ccw') rot = -90;
+  else if (orientationMode === 'upright') rot = 0;
+  else rot = resolveAutoRotation(vw, vh);
+
+  currentRotation = rot;
+  const rotated = rot !== 0;
+  document.body.classList.toggle('force-landscape', rotated);
+  document.body.classList.toggle('force-landscape-cw', rot === 90);
+  document.body.classList.toggle('force-landscape-ccw', rot === -90);
+
+  currentStageWidth = rotated ? vh : vw;
+  currentStageHeight = rotated ? vw : vh;
   return {
-    forceLandscape,
-    width: forceLandscape ? vh : vw,
-    height: forceLandscape ? vw : vh,
+    forceLandscape: rotated,
+    rotation: rot,
+    width: currentStageWidth,
+    height: currentStageHeight,
   };
 }
 
 function clientToStage(clientX, clientY) {
-  if (document.body.classList.contains('force-landscape')) {
-    return {
-      x: clientY,
-      y: window.innerWidth - clientX,
-    };
+  if (currentRotation === 90) {
+    return { x: clientY, y: window.innerWidth - clientX };
+  }
+  if (currentRotation === -90) {
+    return { x: window.innerHeight - clientY, y: clientX };
   }
   return { x: clientX, y: clientY };
 }
@@ -54,9 +91,9 @@ async function bootstrap() {
   const config = await loadInitialConfig();
   setProgress(38);
 
-  // 2. Renderer & Scene Setup (Zero-Bloom Direct ACESFilmic 60fps Mobile Pipeline + Forced Landscape!)
+  // 2. Renderer & Scene Setup (Zero-Bloom Direct ACESFilmic 60fps Mobile Pipeline + Smart Auto Orientation!)
   let stage = computeStageMetrics();
-  const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || stage.forceLandscape || Math.min(window.innerWidth, window.innerHeight) <= 540;
+  const isMobile = detectPhoneDevice() || /iPad|Android/i.test(navigator.userAgent);
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance',
@@ -79,7 +116,7 @@ async function bootstrap() {
   scene.environmentIntensity = 0.42;
 
   const camera = new THREE.PerspectiveCamera(
-    isMobile ? 54 : 50,
+    stage.width < stage.height ? 62 : isMobile ? 54 : 50,
     stage.width / stage.height,
     0.1,
     90
@@ -176,6 +213,37 @@ async function bootstrap() {
   const app = {
     config,
     clientToStage,
+    getStageSize() {
+      return { width: currentStageWidth, height: currentStageHeight, rotation: currentRotation };
+    },
+    cycleOrientation() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const autoRot = resolveAutoRotation(vw, vh);
+      const order = ['auto', 'upright', 'cw', 'ccw'];
+      const curRot = currentRotation;
+      let idx = order.indexOf(orientationMode);
+      // Advance to the next mode that changes either the mode label meaningfully or the actual angle
+      for (let step = 1; step <= order.length; step++) {
+        const candidate = order[(idx + step) % order.length];
+        const candRot =
+          candidate === 'cw' ? 90 : candidate === 'ccw' ? -90 : candidate === 'upright' ? 0 : autoRot;
+        // Skip redundant 'upright' right after 'auto' when auto is already 0°, or 'cw' when auto is already 90°
+        if (candidate !== 'auto' && candRot === curRot && orientationMode === 'auto') {
+          continue;
+        }
+        orientationMode = candidate;
+        break;
+      }
+      handleStageResize();
+      const labels = {
+        auto: { short: '自动方向', toast: autoRot === 0 ? '已恢复智能识别：当前为正向显示' : '已恢复智能识别：手机竖屏自动横屏' },
+        upright: { short: '正向 0°', toast: '已手动切换：正向显示（不旋转）' },
+        cw: { short: '横屏 90°', toast: '已手动切换：顺时针横屏 90°（方向不对可再点一次反转）' },
+        ccw: { short: '反转 -90°', toast: '已手动切换：逆时针横屏 -90°' },
+      };
+      return { mode: orientationMode, rotation: currentRotation, ...labels[orientationMode] };
+    },
     toggleSitSofa() {
       seatedOnSofa = !seatedOnSofa;
       if (seatedOnSofa) {
@@ -611,10 +679,16 @@ async function bootstrap() {
     }
   });
 
-  // 7. Resize & Orientation Handling (Seamless Auto-Forced Mobile Landscape!)
+  // 7. Resize & Orientation Handling (Smart Desktop/Phone Auto-Detection + Manual Switch!)
   function handleStageResize() {
     stage = computeStageMetrics();
     camera.aspect = stage.width / stage.height;
+    // Gently widen FOV when viewing upright in a narrow portrait pane so the room isn't cropped tightly
+    const isPortraitAspect = stage.width < stage.height;
+    const targetBaseFov = isPortraitAspect ? 62 : isMobile ? 54 : 50;
+    if (Math.abs(camera.fov - targetBaseFov) > 2 && Math.abs(camera.fov - 50) < 16) {
+      camera.fov = targetBaseFov;
+    }
     camera.updateProjectionMatrix();
     renderer.setSize(stage.width, stage.height);
   }
