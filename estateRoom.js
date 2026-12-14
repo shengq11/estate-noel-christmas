@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   createAuroraShaderMaterial,
+  createGPUSnowMaterial,
   createPleatedCurtainGeometry,
   createRoundedBoxGeometry,
   createVolumetricFireMaterial,
@@ -769,32 +770,53 @@ export function buildEstateRoom(scene, textures, registerInteractive) {
   outForestInst.instanceMatrix.needsUpdate = true;
   exterior.add(outForestInst);
 
-  // Falling 3D Snowflakes
-  const snowCount = 560;
+  // Cool Glacial Moonlight Floor Spill softly seeping inward from the North Arched Windows (Warm vs. Cool Contrast!)
+  const coolSpill = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.2, 4.2),
+    new THREE.MeshBasicMaterial({
+      map: textures.softGlow,
+      color: 0x6ea8f0,
+      transparent: true,
+      opacity: 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  coolSpill.rotation.x = -Math.PI / 2;
+  coolSpill.position.set(0, 0.018, northZ + 2.1);
+  root.add(coolSpill);
+
+  // 100% GPU-Driven Multi-Layer 3D Snowfall (900 flakes, ZERO per-frame CPU array updates -> Mobile 60fps!)
+  const snowCount = 900;
   const snowPos = new Float32Array(snowCount * 3);
-  const snowSpeed = new Float32Array(snowCount);
+  const snowScale = new Float32Array(snowCount);
+  const snowSpeedAttr = new Float32Array(snowCount);
+  const snowPhase = new Float32Array(snowCount);
   for (let i = 0; i < snowCount; i++) {
-    snowPos[i * 3] = (Math.random() - 0.5) * 18;
-    snowPos[i * 3 + 1] = Math.random() * 9.5;
-    snowPos[i * 3 + 2] = northZ - 1.2 - Math.random() * 14;
-    snowSpeed[i] = 0.45 + Math.random() * 0.75;
+    snowPos[i * 3] = (Math.random() - 0.5) * 22;
+    snowPos[i * 3 + 1] = Math.random() * 10.5;
+    // Stratified near, mid, and far depth layers outside the bay windows
+    snowPos[i * 3 + 2] = northZ - 0.9 - Math.pow(Math.random(), 1.25) * 16;
+    snowScale[i] = 0.55 + Math.random() * 1.15;
+    snowSpeedAttr[i] = 0.55 + Math.random() * 0.95;
+    snowPhase[i] = Math.random() * Math.PI * 2;
   }
   const snowGeo = new THREE.BufferGeometry();
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-  exterior.add(
-    new THREE.Points(
-      snowGeo,
-      new THREE.PointsMaterial({
-        map: textures.softGlow,
-        color: 0xffffff,
-        size: 0.22,
-        transparent: true,
-        opacity: 0.85,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      })
-    )
-  );
+  snowGeo.setAttribute('aScale', new THREE.BufferAttribute(snowScale, 1));
+  snowGeo.setAttribute('aSpeed', new THREE.BufferAttribute(snowSpeedAttr, 1));
+  snowGeo.setAttribute('aPhase', new THREE.BufferAttribute(snowPhase, 1));
+  const gpuSnowMat = createGPUSnowMaterial();
+  exterior.add(new THREE.Points(snowGeo, gpuSnowMat));
+
+  let heavySnow = false;
+  function toggleSnowIntensity() {
+    heavySnow = !heavySnow;
+    gpuSnowMat.uniforms.uSpeed.value = heavySnow ? 1.85 : 1.0;
+    gpuSnowMat.uniforms.uWind.value = heavySnow ? 1.55 : 0.65;
+    gpuSnowMat.uniforms.uOpacity.value = heavySnow ? 1.0 : 0.88;
+    return heavySnow;
+  }
 
   // --- Rich 14-Streak Meteor Shower System! ---
   const meteors = [];
@@ -1678,17 +1700,8 @@ export function buildEstateRoom(scene, textures, registerInteractive) {
   }
 
   function update(time, dt, mood) {
-    // Snowfall
-    const arr = snowGeo.attributes.position.array;
-    for (let i = 0; i < snowCount; i++) {
-      arr[i * 3 + 1] -= snowSpeed[i] * dt;
-      arr[i * 3] += Math.sin(time * 0.6 + i) * 0.15 * dt;
-      if (arr[i * 3 + 1] < -0.2) {
-        arr[i * 3 + 1] = 9.5;
-        arr[i * 3] = (Math.random() - 0.5) * 18;
-      }
-    }
-    snowGeo.attributes.position.needsUpdate = true;
+    // 100% GPU Snowfall Uniform Tick (Zero CPU vertex loop!)
+    gpuSnowMat.uniforms.uTime.value = time;
 
     auroraMat.uniforms.uTime.value = time;
     auroraMat.uniforms.uIntensity.value = mood === 'aurora' ? 0.88 : 0.48;
@@ -1858,6 +1871,7 @@ export function buildEstateRoom(scene, textures, registerInteractive) {
     triggerSkyLanterns,
     triggerSnowmanDance,
     toggleFrenchDoor,
+    toggleSnowIntensity,
     updateHearthPortraitTexture,
     update,
   };

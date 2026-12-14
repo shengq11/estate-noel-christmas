@@ -48,24 +48,27 @@ export const CAMERA_PRESETS = {
 };
 
 export class EstateCameraRig {
-  constructor(camera, domElement, physicsWorld, onFootstep, onZoomChange) {
+  constructor(camera, domElement, physicsWorld, onFootstep, onZoomChange, getStageCoords) {
     this.camera = camera;
     this.dom = domElement;
     this.physics = physicsWorld;
     this.onFootstep = onFootstep || (() => {});
     this.onZoomChange = onZoomChange || (() => {});
+    this.getStageCoords = getStageCoords || ((x, y) => ({ x, y }));
 
     this.yaw = 0;
     this.pitch = 0;
+    this.targetYaw = 0;
+    this.targetPitch = 0;
     this.eyeHeight = 1.72;
     this.footY = 0;
     this.position = CAMERA_PRESETS.overview.pos.clone();
 
-    // Zoom (FOV) smooth interpolation (Supports Mouse Wheel, Two-Finger Pinch, and +/- HUD Buttons!)
+    // Cinematic Zoom (FOV) smooth interpolation
     this.defaultFov = camera.fov;
     this.targetFov = camera.fov;
-    this.minFov = 30;
-    this.maxFov = 78;
+    this.minFov = 32;
+    this.maxFov = 72;
 
     // Realistic walking head-bob & footstep stride
     this.walkPhase = 0;
@@ -110,7 +113,9 @@ export class EstateCameraRig {
     this.camera.position.copy(pos);
     const dir = target.clone().sub(pos).normalize();
     this.yaw = Math.atan2(-dir.x, -dir.z);
-    this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.88, 0.85));
+    this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.82, 0.78));
+    this.targetYaw = this.yaw;
+    this.targetPitch = this.pitch;
     this.updateCameraTransform(0, 0);
   }
 
@@ -235,10 +240,10 @@ export class EstateCameraRig {
     );
 
     this.dom.addEventListener('pointerdown', (e) => {
-      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const pt = this.getStageCoords(e.clientX, e.clientY);
+      this.activePointers.set(e.pointerId, pt);
 
       if (this.activePointers.size === 2) {
-        // Begin Two-Finger Pinch-to-Zoom!
         const pts = Array.from(this.activePointers.values());
         this.pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         this.pinchStartFov = this.targetFov;
@@ -246,15 +251,16 @@ export class EstateCameraRig {
         this.dragMoved = 99;
       } else if (this.activePointers.size === 1) {
         this.dragPointerId = e.pointerId;
-        this.lastX = e.clientX;
-        this.lastY = e.clientY;
+        this.lastX = pt.x;
+        this.lastY = pt.y;
         this.dragMoved = 0;
       }
     });
 
     window.addEventListener('pointermove', (e) => {
+      const pt = this.getStageCoords(e.clientX, e.clientY);
       if (this.activePointers.has(e.pointerId)) {
-        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        this.activePointers.set(e.pointerId, pt);
       }
 
       if (this.activePointers.size === 2 && this.pinchStartDist > 10) {
@@ -267,18 +273,18 @@ export class EstateCameraRig {
       }
 
       if (e.pointerId !== this.dragPointerId) return;
-      const dx = e.clientX - this.lastX;
-      const dy = e.clientY - this.lastY;
-      this.lastX = e.clientX;
-      this.lastY = e.clientY;
+      const dx = pt.x - this.lastX;
+      const dy = pt.y - this.lastY;
+      this.lastX = pt.x;
+      this.lastY = pt.y;
       this.dragMoved += Math.hypot(dx, dy);
 
       if (this.dragMoved > 4) {
         this.tourActive = false;
         this.transition = null;
         const sens = (e.pointerType === 'touch' ? 0.0042 : 0.0032) * (this.camera.fov / this.defaultFov);
-        this.yaw += dx * sens;
-        this.pitch = THREE.MathUtils.clamp(this.pitch + dy * sens, -0.85, 0.78);
+        this.targetYaw += dx * sens;
+        this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + dy * sens, -0.78, 0.72);
       }
     });
 
@@ -326,11 +332,18 @@ export class EstateCameraRig {
       this.footY = Math.max(0, this.position.y - this.eyeHeight);
       this.yaw = THREE.MathUtils.lerp(this.transition.startYaw, this.transition.endYaw, ease);
       this.pitch = THREE.MathUtils.lerp(this.transition.startPitch, this.transition.endPitch, ease);
+      this.targetYaw = this.yaw;
+      this.targetPitch = this.pitch;
       this.bobBlend = THREE.MathUtils.lerp(this.bobBlend, 0, Math.min(1, dt * 8));
       this.updateCameraTransform(0, 0);
       if (rawT >= 1) this.transition = null;
       return;
     }
+
+    // Velvety Apple-style camera look damping (enableDamping feel!)
+    const damp = 1 - Math.exp(-13.5 * dt);
+    this.yaw = THREE.MathUtils.lerp(this.yaw, this.targetYaw, damp);
+    this.pitch = THREE.MathUtils.lerp(this.pitch, this.targetPitch, damp);
 
     let forward = this.dpad.forward;
     let right = this.dpad.right;

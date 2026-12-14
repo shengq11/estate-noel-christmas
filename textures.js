@@ -429,21 +429,54 @@ export function createEstateTextures() {
   }
   const birchBark = finalizeTexture(birchC.canvas, 1, 1, true);
 
-  // --- 12. Subtle Frosted Winter Window Pane Vignette ---
-  const frostC = makeCanvas(256, 256);
+  // --- 12. Detailed Frosted Winter Window Pane with Ice-Crystal Edges & Warm Interior Condensation Droplets ---
+  const frostC = makeCanvas(512, 512);
   {
     const { ctx } = frostC;
-    ctx.clearRect(0, 0, 256, 256);
-    const fg = ctx.createRadialGradient(128, 128, 72, 128, 128, 175);
-    fg.addColorStop(0, 'rgba(200, 225, 255, 0.04)');
-    fg.addColorStop(0.75, 'rgba(220, 236, 255, 0.16)');
-    fg.addColorStop(1, 'rgba(240, 248, 255, 0.42)');
+    ctx.clearRect(0, 0, 512, 512);
+    // Soft icy frost vignette framing the edges & corners
+    const fg = ctx.createRadialGradient(256, 256, 130, 256, 256, 350);
+    fg.addColorStop(0, 'rgba(205, 228, 255, 0.02)');
+    fg.addColorStop(0.68, 'rgba(218, 236, 255, 0.14)');
+    fg.addColorStop(0.88, 'rgba(235, 245, 255, 0.36)');
+    fg.addColorStop(1, 'rgba(248, 252, 255, 0.62)');
     ctx.fillStyle = fg;
-    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Delicate crystalline frost speckles & condensation micro-droplets near perimeter
+    for (let i = 0; i < 650; i++) {
+      const x = Math.random() * 512;
+      const y = Math.random() * 512;
+      const dx = (x - 256) / 256;
+      const dy = (y - 256) / 256;
+      const edgeDist = Math.hypot(dx, dy);
+      if (edgeDist < 0.56) continue;
+      const r = 0.8 + Math.random() * 2.4;
+      ctx.fillStyle = `rgba(242, 249, 255, ${0.14 + (edgeDist - 0.56) * 0.55})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   const windowFrost = new THREE.CanvasTexture(frostC.canvas);
   windowFrost.colorSpace = THREE.SRGBColorSpace;
   windowFrost.needsUpdate = true;
+
+  // --- 12b. Soft Baked Contact Shadow / AO Decal Texture (Zero-Cost Grounding under ALL Furniture!) ---
+  const aoC = makeCanvas(256, 256);
+  {
+    const { ctx } = aoC;
+    ctx.clearRect(0, 0, 256, 256);
+    const ag = ctx.createRadialGradient(128, 128, 18, 128, 128, 126);
+    ag.addColorStop(0, 'rgba(10, 6, 3, 0.72)');
+    ag.addColorStop(0.55, 'rgba(12, 7, 4, 0.38)');
+    ag.addColorStop(0.85, 'rgba(14, 9, 5, 0.10)');
+    ag.addColorStop(1, 'rgba(14, 9, 5, 0.0)');
+    ctx.fillStyle = ag;
+    ctx.fillRect(0, 0, 256, 256);
+  }
+  const contactShadow = new THREE.CanvasTexture(aoC.canvas);
+  contactShadow.needsUpdate = true;
 
   // --- 13. Realistic Snow-Frosted Outdoor Spruce Frond Alpha Texture (512x512 RGBA) ---
   const spC = makeCanvas(512, 512);
@@ -634,6 +667,7 @@ export function createEstateTextures() {
     softGlow,
     birchBark,
     windowFrost,
+    contactShadow,
     botanicalArtUrl,
     triptychArtUrls,
   };

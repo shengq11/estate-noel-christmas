@@ -401,7 +401,7 @@ export function initUIController(app) {
     if (els.btnZoomReset) els.btnZoomReset.textContent = `${pct}%`;
   }
 
-  // --- Virtual Thumb Joystick ---
+  // --- Virtual Thumb Joystick (Supports Both Native Landscape & Auto-Forced 90° Portrait-Phone Landscape!) ---
   let joyPointerId = null;
   let joyCenter = { x: 0, y: 0 };
   const joyMax = 28;
@@ -410,15 +410,16 @@ export function initUIController(app) {
     e.stopPropagation();
     joyPointerId = e.pointerId;
     const rect = els.joystickBase.getBoundingClientRect();
-    joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    joyCenter = app.clientToStage(rect.left + rect.width / 2, rect.top + rect.height / 2);
     els.joystickBase.setPointerCapture(e.pointerId);
   });
 
   els.joystickBase.addEventListener('pointermove', (e) => {
     if (e.pointerId !== joyPointerId) return;
     e.stopPropagation();
-    let dx = e.clientX - joyCenter.x;
-    let dy = e.clientY - joyCenter.y;
+    const pt = app.clientToStage(e.clientX, e.clientY);
+    let dx = pt.x - joyCenter.x;
+    let dy = pt.y - joyCenter.y;
     const dist = Math.hypot(dx, dy);
     if (dist > joyMax) {
       dx = (dx / dist) * joyMax;
@@ -617,22 +618,8 @@ export function initUIController(app) {
     showToast('已恢复当前模板默认内容');
   });
 
-  // --- Mobile Portrait Guard ---
-  function checkOrientation() {
-    const isNarrowPortrait = window.innerWidth < 680 && window.innerHeight > window.innerWidth * 1.12;
-    if (isNarrowPortrait && !portraitDismissed) {
-      els.portraitGuard.classList.remove('hidden');
-    } else {
-      els.portraitGuard.classList.add('hidden');
-    }
-  }
-  els.dismissPortrait.addEventListener('click', () => {
-    portraitDismissed = true;
-    els.portraitGuard.classList.add('hidden');
-  });
-  window.addEventListener('resize', checkOrientation);
-  window.addEventListener('orientationchange', checkOrientation);
-  checkOrientation();
+  // --- Auto-Forced Landscape Mode (Eliminates portrait blocking modal — rotates cleanly to landscape automatically!) ---
+  els.portraitGuard?.classList.add('hidden');
 
   syncHeaderAndForms();
 

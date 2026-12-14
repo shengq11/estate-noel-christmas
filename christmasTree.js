@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createGPUFairyLightsMaterial } from './geometryUtils.js';
 
 const TREE_GIFT_EGGS = [
   { figurine: 'bear', title: '圣诞红围巾小熊', icon: '🧸', text: '一只戴着圣诞帽与红围巾的守护小熊跳了出来！愿你新的一年被温柔紧紧抱住，永远童心未泯。' },
@@ -245,7 +246,15 @@ export function buildChristmasTree(scene, textures, registerInteractive) {
     roughness: 0.82,
   });
 
-  // --- 1. Plush Shearling Tree Skirt & Woven Brass Collar ---
+  // --- 1. Plush Shearling Tree Skirt, Baked Contact Shadow AO & Woven Brass Collar ---
+  const treeAo = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.8, 3.8),
+    new THREE.MeshBasicMaterial({ map: textures.contactShadow, transparent: true, opacity: 0.75, depthWrite: false })
+  );
+  treeAo.rotation.x = -Math.PI / 2;
+  treeAo.position.y = 0.008;
+  root.add(treeAo);
+
   const skirt = new THREE.Mesh(
     new THREE.CylinderGeometry(1.5, 1.6, 0.04, 40),
     new THREE.MeshStandardMaterial({ color: 0xe8dfd0, roughness: 0.95 })
@@ -378,30 +387,58 @@ export function buildChristmasTree(scene, textures, registerInteractive) {
     label: '连续点击圣诞树 · 摇落漫天金色铃铛与祝福语',
   });
 
-  // --- 3. 300 Instanced Micro-Fairy Lights ---
-  const lightCount = 300;
-  const bulbGeo = new THREE.SphereGeometry(0.021, 6, 6);
-  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const bulbInst = new THREE.InstancedMesh(bulbGeo, bulbMat, lightCount);
-  const bulbData = [];
-  const dummy = new THREE.Object3D();
+  // --- 3. 340 GPU-Driven Incandescent Fairy-Light Bokeh Particles (ZERO CPU updates, ZERO full-screen Bloom needed!) ---
+  const lightCount = 340;
+  const flPos = new Float32Array(lightCount * 3);
+  const flPhase = new Float32Array(lightCount);
+  const flSize = new Float32Array(lightCount);
+  const flColWarm = new Float32Array(lightCount * 3);
+  const flColAurora = new Float32Array(lightCount * 3);
   const cTmp = new THREE.Color();
 
   for (let i = 0; i < lightCount; i++) {
     const t = i / lightCount;
-    const turns = 12.5;
+    const turns = 13.5;
     const ang = t * Math.PI * 2 * turns + Math.sin(i * 1.7) * 0.25;
-    const r = THREE.MathUtils.lerp(1.3, 0.14, Math.pow(t, 0.9)) * (0.88 + (i % 4) * 0.05);
+    const r = THREE.MathUtils.lerp(1.31, 0.14, Math.pow(t, 0.9)) * (0.88 + (i % 4) * 0.05);
     const y = 0.84 + t * 3.04 + ((i % 3) - 1) * 0.03;
-    const pos = new THREE.Vector3(Math.cos(ang) * r, y, Math.sin(ang) * r);
-    dummy.position.copy(pos);
-    dummy.scale.setScalar(0.85 + (i % 3) * 0.2);
-    dummy.updateMatrix();
-    bulbInst.setMatrixAt(i, dummy.matrix);
-    bulbData.push({ pos, phase: i * 0.61, idx: i });
+    flPos[i * 3] = Math.cos(ang) * r;
+    flPos[i * 3 + 1] = y;
+    flPos[i * 3 + 2] = Math.sin(ang) * r;
+    flPhase[i] = i * 0.61;
+    flSize[i] = 0.72 + (i % 4) * 0.24;
+
+    if (i % 8 === 0) {
+      cTmp.setHex(0xff5a45); // Subtle ruby holiday accent
+    } else {
+      cTmp.setHex(i % 2 === 0 ? 0xffd584 : 0xffe8b0); // Warm 2800K incandescent gold
+    }
+    flColWarm[i * 3] = cTmp.r;
+    flColWarm[i * 3 + 1] = cTmp.g;
+    flColWarm[i * 3 + 2] = cTmp.b;
+
+    cTmp.setHex(i % 3 === 0 ? 0x62f2c8 : i % 3 === 1 ? 0x7cb8ff : 0xffe49e);
+    flColAurora[i * 3] = cTmp.r;
+    flColAurora[i * 3 + 1] = cTmp.g;
+    flColAurora[i * 3 + 2] = cTmp.b;
   }
-  bulbInst.instanceMatrix.needsUpdate = true;
-  treeSwayGroup.add(bulbInst);
+
+  const flGeo = new THREE.BufferGeometry();
+  flGeo.setAttribute('position', new THREE.BufferAttribute(flPos, 3));
+  flGeo.setAttribute('aPhase', new THREE.BufferAttribute(flPhase, 1));
+  flGeo.setAttribute('aSize', new THREE.BufferAttribute(flSize, 1));
+  flGeo.setAttribute('aColorWarm', new THREE.BufferAttribute(flColWarm, 3));
+  flGeo.setAttribute('aColorAurora', new THREE.BufferAttribute(flColAurora, 3));
+
+  const gpuFairyMat = createGPUFairyLightsMaterial();
+  const fairyPoints = new THREE.Points(flGeo, gpuFairyMat);
+  treeSwayGroup.add(fairyPoints);
+
+  let fairyMode = 0;
+  function cycleFairyMode() {
+    fairyMode = (fairyMode + 1) % 3;
+    return ['暖金呼吸', '星光闪烁', '极光律动'][fairyMode];
+  }
 
   const treeCoreLight = new THREE.PointLight(0xffcb78, 3.6, 9.2, 1.55);
   treeCoreLight.position.set(0, 2.2, 0.45);
@@ -997,29 +1034,9 @@ export function buildChristmasTree(scene, textures, registerInteractive) {
   }
 
   function update(time, dt, mood, zeroGravity = false) {
-    // 1. Fairy Lights (Throttled to 12Hz to cut CPU/GPU buffer upload by 80% while staying visually silky!)
-    twinkleAccum += dt;
-    if (twinkleAccum >= 0.08) {
-      twinkleAccum = 0;
-      for (let i = 0; i < lightCount; i++) {
-        const b = bulbData[i];
-        const twinkle = 0.58 + 0.42 * Math.sin(time * 2.8 + b.phase);
-        if (mood === 'aurora') {
-          const hue = i % 3 === 0 ? 0.48 : i % 3 === 1 ? 0.6 : 0.11;
-          cTmp.setHSL(hue, 0.72, 0.45 + twinkle * 0.35);
-        } else if (mood === 'candlelight') {
-          cTmp.setHSL(0.085 + (i % 3) * 0.01, 0.9, 0.45 + twinkle * 0.35);
-        } else {
-          if (i % 9 === 0) {
-            cTmp.setHSL(0.98, 0.85, 0.42 + twinkle * 0.28);
-          } else {
-            cTmp.setHSL(0.105, 0.82, 0.52 + twinkle * 0.36);
-          }
-        }
-        bulbInst.setColorAt(i, cTmp);
-      }
-      if (bulbInst.instanceColor) bulbInst.instanceColor.needsUpdate = true;
-    }
+    // 1. 100% GPU Fairy-Light Bokeh Shader Uniform Tick (0.00ms CPU!)
+    gpuFairyMat.uniforms.uTime.value = time;
+    gpuFairyMat.uniforms.uMode.value = mood === 'aurora' ? 2 : fairyMode;
 
     starGroup.rotation.y = Math.sin(time * 0.6) * 0.18;
     starMat.emissiveIntensity = 1.75 + Math.sin(time * 2.4) * 0.3;
@@ -1175,6 +1192,7 @@ export function buildChristmasTree(scene, textures, registerInteractive) {
     triggerTreeGiftOpen,
     triggerHeroGiftOpen,
     triggerTrainWhistle,
+    cycleFairyMode,
     updatePhotoTexture,
     update,
   };

@@ -38,8 +38,27 @@ html, body {
   touch-action: none;
 }
 
-#canvas-root {
+#app-stage {
   position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  transform-origin: top left;
+}
+
+/* Automatic True Full-Screen Landscape on Portrait Phones (Works even with iOS/WeChat Portrait Lock ON!) */
+body.force-landscape #app-stage {
+  width: 100vh;
+  height: 100vw;
+  left: 100vw;
+  top: 0;
+  transform: rotate(90deg);
+}
+
+#canvas-root {
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -183,7 +202,7 @@ html, body {
 
 /* HUD Frame */
 .hud {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 20;
   pointer-events: none;
@@ -296,7 +315,7 @@ html, body {
 
 /* Hover Tooltip & Event Toast */
 .hover-pill {
-  position: fixed;
+  position: absolute;
   z-index: 25;
   pointer-events: none;
   padding: 7px 14px;
@@ -309,9 +328,8 @@ html, body {
   white-space: nowrap;
 }
 
-/* Floating Tree Blessing Pills (Triggered when shaking the Christmas tree!) */
 .blessing-layer {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 28;
@@ -343,7 +361,7 @@ html, body {
 }
 
 .event-toast {
-  position: fixed;
+  position: absolute;
   top: 68px;
   left: 50%;
   transform: translateX(-50%);
@@ -352,7 +370,7 @@ html, body {
   border-radius: 999px;
   font-size: 13px;
   color: var(--accent-warm);
-  max-width: min(520px, 86vw);
+  max-width: min(520px, 86%);
   text-align: center;
   pointer-events: none;
   animation: toastIn 0.35s var(--spring);
@@ -462,7 +480,7 @@ html, body {
 
 /* Zoom In / Out Control Pill */
 .zoom-pill {
-  position: fixed;
+  position: absolute;
   right: max(16px, env(safe-area-inset-right));
   bottom: max(18px, env(safe-area-inset-bottom));
   pointer-events: auto;
@@ -510,7 +528,7 @@ html, body {
 
 /* Virtual Thumb Joystick (Always accessible on Mobile Landscape & Desktop!) */
 .joystick-zone {
-  position: fixed;
+  position: absolute;
   left: max(18px, env(safe-area-inset-left));
   bottom: max(14px, env(safe-area-inset-bottom));
   pointer-events: auto;
@@ -554,7 +572,7 @@ html, body {
 
 /* 3D Flippable Polaroid Photo Modal */
 .modal-backdrop {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 60;
   display: flex;
@@ -883,11 +901,11 @@ html, body {
 
 /* Customization Studio Drawer */
 .studio-drawer {
-  position: fixed;
+  position: absolute;
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
-  width: min(410px, calc(100vw - 24px));
+  width: min(410px, calc(100% - 24px));
   z-index: 70;
   border-radius: 24px;
   background: var(--glass-bg-strong);
@@ -1189,13 +1207,13 @@ html, body {
   font-size: 11.5px !important;
 }
 
-/* Mobile Landscape & Coarse Pointer Optimization */
+/* Mobile Landscape, Coarse Pointer & Forced-Landscape Optimization */
 @media (pointer: coarse), (max-height: 540px) {
   .desktop-hint {
     display: none;
   }
   .hud {
-    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    padding: 8px 12px;
   }
   .brand-pill {
     padding: 5px 11px;
@@ -1216,29 +1234,29 @@ html, body {
     height: 30px;
   }
   .joystick-base {
-    width: 74px;
-    height: 74px;
+    width: 72px;
+    height: 72px;
   }
   .joystick-knob {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
   .joystick-zone {
-    left: max(12px, env(safe-area-inset-left));
-    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 12px;
+    bottom: 8px;
   }
   .zoom-pill {
-    bottom: max(12px, env(safe-area-inset-bottom));
-    right: max(10px, env(safe-area-inset-right));
+    bottom: 12px;
+    right: 10px;
   }
   .dock-btn {
     padding: 5px 8.5px;
     font-size: 11px;
   }
   .view-dock {
-    max-width: calc(100vw - 232px);
-    margin-left: 98px;
-    margin-right: 114px;
+    max-width: calc(100% - 228px);
+    margin-left: 96px;
+    margin-right: 112px;
   }
   .letter-body-grid {
     grid-template-columns: 1fr;
@@ -1249,16 +1267,68 @@ html, body {
   }
 }
 
+body.force-landscape .desktop-hint {
+  display: none;
+}
+body.force-landscape .hud {
+  padding: 8px 12px;
+}
+body.force-landscape .brand-pill {
+  padding: 5px 11px;
+}
+body.force-landscape .brand-title {
+  font-size: 11px;
+}
+body.force-landscape .brand-sub {
+  display: none;
+}
+body.force-landscape .icon-pill {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+body.force-landscape .icon-only {
+  width: 30px;
+  height: 30px;
+}
+body.force-landscape .joystick-base {
+  width: 70px;
+  height: 70px;
+}
+body.force-landscape .joystick-knob {
+  width: 28px;
+  height: 28px;
+}
+body.force-landscape .joystick-zone {
+  left: 10px;
+  bottom: 8px;
+}
+body.force-landscape .zoom-pill {
+  bottom: 10px;
+  right: 10px;
+}
+body.force-landscape .view-dock {
+  max-width: calc(100% - 216px);
+  margin-left: 88px;
+  margin-right: 108px;
+}
+body.force-landscape .dock-btn {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
 </style>
   <script type="importmap">
   {
     "imports": {
-      "three": "./three.module.min.js"
+      "three": "./three.module.min.js",
+      "three/addons/": "./"
     }
   }
   </script>
 </head>
 <body>
+  <div id="app-stage" class="app-stage">
   <div id="canvas-root" aria-label="3D 圣诞庄园交互空间"></div>
 
   <!-- Loading Veil -->
@@ -1573,6 +1643,7 @@ html, body {
   </aside>
 
   <input id="single-photo-input" type="file" accept="image/*" hidden />
+  </div><!-- /#app-stage -->
 
   <script type="module" src="./main.js"></script>
 </body>

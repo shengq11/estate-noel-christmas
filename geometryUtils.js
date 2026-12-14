@@ -150,6 +150,191 @@ export function createVolumetricFireMaterial() {
 }
 
 /**
+ * Procedural Dual-Temperature Warm(2800K)/Cool(7200K) Night HDRI Environment via PMREMGenerator
+ * Gives glass Christmas ornaments, antique brass, marble, and oak floor authentic warm-vs-cool reflections
+ * with ZERO external HDR downloads and minimal VRAM footprint!
+ */
+export function createHolidayPMREMEnvironment(renderer) {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x0c1322);
+
+  // North (-Z): Cold 7200K Glacial Moonlit Snow Window Wall
+  const northCool = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 9),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5288d6).multiplyScalar(2.2), side: THREE.DoubleSide })
+  );
+  northCool.position.set(0, 2.5, -8);
+  envScene.add(northCool);
+
+  // East (+X): Warm 2700K Roaring Fireplace Amber Bounce
+  const eastFire = new THREE.Mesh(
+    new THREE.PlaneGeometry(10, 7),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff963c).multiplyScalar(2.6), side: THREE.DoubleSide })
+  );
+  eastFire.position.set(8, 1.5, -1);
+  eastFire.rotation.y = -Math.PI / 2;
+  envScene.add(eastFire);
+
+  // Overhead (+Y): Soft 3000K Crystal Chandelier Canopy Glow
+  const topWarm = new THREE.Mesh(
+    new THREE.CircleGeometry(5.5, 24),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd796).multiplyScalar(2.4), side: THREE.DoubleSide })
+  );
+  topWarm.position.set(0, 8, 0);
+  topWarm.rotation.x = Math.PI / 2;
+  envScene.add(topWarm);
+
+  // West (-X) & South (+Z): Warm muted walnut/lamp ambient bounce
+  const westWarm = new THREE.Mesh(
+    new THREE.PlaneGeometry(12, 8),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0xb87a42).multiplyScalar(1.3), side: THREE.DoubleSide })
+  );
+  westWarm.position.set(-8, 2.0, 0);
+  westWarm.rotation.y = Math.PI / 2;
+  envScene.add(westWarm);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envTex = pmrem.fromScene(envScene, 0.045).texture;
+  pmrem.dispose();
+  return envTex;
+}
+
+/**
+ * 100% GPU-Driven Multi-Layer 3D Snowfall Shader (ZERO per-frame CPU array loops -> Mobile 60fps!)
+ * Supports wind sway, depth-scaled bokeh particles, feathered snowflake edges, and live snow-storm toggle.
+ */
+export function createGPUSnowMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uWind: { value: 0.65 },
+      uSpeed: { value: 1.0 },
+      uOpacity: { value: 0.9 },
+      uBoundsY: { value: 10.5 },
+    },
+    vertexShader: `
+      attribute float aScale;
+      attribute float aSpeed;
+      attribute float aPhase;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      uniform float uWind;
+      uniform float uSpeed;
+      uniform float uBoundsY;
+      varying float vAlpha;
+      varying float vPhase;
+
+      void main() {
+        vec3 p = position;
+        float fall = mod(p.y - uTime * aSpeed * uSpeed, uBoundsY);
+        p.y = fall - 0.3;
+        p.x += sin(uTime * 0.75 + aPhase + p.y * 0.45) * 0.65 * uWind + uTime * 0.18 * uWind;
+        p.x = mod(p.x + 11.0, 22.0) - 11.0;
+        p.z += cos(uTime * 0.55 + aPhase * 1.3) * 0.35;
+
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        float dist = max(1.0, -mvPosition.z);
+        gl_PointSize = clamp((aScale * 140.0 * uPixelRatio) / dist, 2.0, 26.0);
+        // Soft fade near top & ground + depth fog
+        float fadeY = smoothstep(0.0, 1.2, fall) * smoothstep(uBoundsY, uBoundsY - 1.5, fall);
+        vAlpha = fadeY * clamp(1.25 - dist * 0.032, 0.2, 1.0);
+        vPhase = aPhase;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform float uOpacity;
+      varying float vAlpha;
+      varying float vPhase;
+
+      void main() {
+        vec2 c = gl_PointCoord - vec2(0.5);
+        float r = length(c);
+        if (r > 0.5) discard;
+        // Soft feathery snow bokeh disc with crisp warm-white core & cool ice fringe
+        float soft = pow(1.0 - r * 2.0, 1.65);
+        vec3 col = mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.99, 0.96), soft);
+        gl_FragColor = vec4(col, soft * vAlpha * uOpacity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/**
+ * 100% GPU-Driven Christmas Fairy-Light Bokeh Shader (ZERO CPU updates, ZERO full-screen Bloom cost!)
+ * Renders glowing incandescent cores + warm circular optical Bokeh halos with 3 switchable rhythm modes.
+ */
+export function createGPUFairyLightsMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uMode: { value: 0 }, // 0: Warm Classic Breath, 1: Festive Twinkle Sparkle, 2: Aurora Wave
+    },
+    vertexShader: `
+      attribute float aPhase;
+      attribute float aSize;
+      attribute vec3 aColorWarm;
+      attribute vec3 aColorAurora;
+      uniform float uTime;
+      uniform float uPixelRatio;
+      uniform float uMode;
+      varying vec3 vColor;
+      varying float vIntensity;
+
+      void main() {
+        float pulse = 0.0;
+        if (uMode < 0.5) {
+          // Gentle warm incandescent breathing
+          pulse = 0.72 + 0.28 * sin(uTime * 2.1 + aPhase);
+          vColor = aColorWarm;
+        } else if (uMode < 1.5) {
+          // Lively festive starlight sparkle
+          float tw = pow(0.5 + 0.5 * sin(uTime * 5.2 + aPhase * 3.1), 3.0);
+          pulse = 0.52 + 0.78 * tw;
+          vColor = mix(aColorWarm, vec3(1.0, 0.96, 0.85), tw * 0.5);
+        } else {
+          // Aurora winter wave
+          float wave = 0.5 + 0.5 * sin(uTime * 2.8 - position.y * 2.6 + aPhase * 0.5);
+          pulse = 0.65 + 0.55 * wave;
+          vColor = mix(aColorWarm, aColorAurora, 0.78);
+        }
+
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        float dist = max(0.8, -mvPosition.z);
+        gl_PointSize = clamp((aSize * 98.0 * uPixelRatio * (0.85 + pulse * 0.25)) / dist, 4.0, 42.0);
+        vIntensity = pulse;
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vIntensity;
+
+      void main() {
+        vec2 c = gl_PointCoord - vec2(0.5);
+        float r = length(c);
+        if (r > 0.5) discard;
+        // Hot incandescent filament core + soft golden optical bokeh halo
+        float core = smoothstep(0.2, 0.02, r);
+        float halo = pow(max(0.0, 1.0 - r * 2.0), 2.3);
+        vec3 col = vColor * halo * 1.15 + vec3(1.0, 0.98, 0.92) * core * 1.35;
+        float alpha = clamp((halo * 0.82 + core * 0.95) * vIntensity, 0.0, 1.0);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/**
  * Animated Shimmering Northern Lights (Aurora Borealis) GLSL Shader outside the arched bay windows!
  */
 export function createAuroraShaderMaterial() {

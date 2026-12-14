@@ -1,10 +1,5 @@
 import * as THREE from 'three';
-import { EffectComposer } from './EffectComposer.js';
-import { RenderPass } from './RenderPass.js';
-import { UnrealBloomPass } from './UnrealBloomPass.js';
-import { OutputPass } from './OutputPass.js';
-import { RoomEnvironment } from './RoomEnvironment.js';
-
+import { createHolidayPMREMEnvironment } from './geometryUtils.js';
 import { loadInitialConfig } from './defaultConfig.js';
 import { createEstateTextures, renderPresetPhotoDataUrl } from './textures.js';
 import { buildEstateRoom } from './estateRoom.js';
@@ -17,10 +12,33 @@ import { HolidayAudio } from './holidayAudio.js';
 import { initUIController } from './uiController.js';
 
 const MOODS = [
-  { key: 'classic', label: '暖金经典', exposure: 1.06, ambient: 0.24, chand: 4.2, bloom: 0.24 },
-  { key: 'candlelight', label: '烛光私享', exposure: 0.92, ambient: 0.14, chand: 2.1, bloom: 0.34 },
-  { key: 'aurora', label: '极光雪夜', exposure: 1.0, ambient: 0.2, chand: 2.6, bloom: 0.28 },
+  { key: 'classic', label: '暖金经典', exposure: 1.08, ambient: 0.28, chand: 4.4 },
+  { key: 'candlelight', label: '烛光私享', exposure: 0.96, ambient: 0.16, chand: 2.3 },
+  { key: 'aurora', label: '极光雪夜', exposure: 1.04, ambient: 0.24, chand: 2.9 },
 ];
+
+// --- True Auto-Forced Mobile Landscape Stage Helpers (Solves iOS/WeChat Portrait Lock!) ---
+function computeStageMetrics() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const forceLandscape = vw < vh && vw <= 960;
+  document.body.classList.toggle('force-landscape', forceLandscape);
+  return {
+    forceLandscape,
+    width: forceLandscape ? vh : vw,
+    height: forceLandscape ? vw : vh,
+  };
+}
+
+function clientToStage(clientX, clientY) {
+  if (document.body.classList.contains('force-landscape')) {
+    return {
+      x: clientY,
+      y: window.innerWidth - clientX,
+    };
+  }
+  return { x: clientX, y: clientY };
+}
 
 async function bootstrap() {
   const progressBar = document.getElementById('loading-progress');
@@ -36,45 +54,46 @@ async function bootstrap() {
   const config = await loadInitialConfig();
   setProgress(38);
 
-  // 2. Renderer & Scene Setup (Ultra-smooth 60fps adaptive DPR for Mobile WeChat/Safari + Desktop!)
-  const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth <= 900;
+  // 2. Renderer & Scene Setup (Zero-Bloom Direct ACESFilmic 60fps Mobile Pipeline + Forced Landscape!)
+  let stage = computeStageMetrics();
+  const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || stage.forceLandscape || Math.min(window.innerWidth, window.innerHeight) <= 540;
   const renderer = new THREE.WebGLRenderer({
-    antialias: !isMobile,
+    antialias: true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+  renderer.setSize(stage.width, stage.height);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = MOODS[0].exposure;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  // Mobile uses zero-cost baked Contact Shadows (AO) instead of expensive dynamic shadow maps -> silky 60fps!
+  renderer.shadowMap.enabled = !isMobile;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b111d);
-  scene.fog = new THREE.FogExp2(0x131110, 0.018);
+  scene.background = new THREE.Color(0x0a101d);
+  scene.fog = new THREE.FogExp2(0x111012, 0.015);
 
-  // Subtle PMREM environment for realistic brass, glass, marble & leather specular reflections
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.18;
+  // Dual-Temperature Warm(2800K)/Cool(7200K) Night HDRI PMREM Environment for realistic glass & brass reflections!
+  scene.environment = createHolidayPMREMEnvironment(renderer);
+  scene.environmentIntensity = 0.42;
 
   const camera = new THREE.PerspectiveCamera(
-    isMobile ? 64 : 62,
-    window.innerWidth / window.innerHeight,
+    isMobile ? 54 : 50,
+    stage.width / stage.height,
     0.1,
     90
   );
 
-  // Warm Luxury Lighting Rig
-  const hemiLight = new THREE.HemisphereLight(0xffdfb8, 0x261a14, MOODS[0].ambient);
+  // Warm Interior / Cool Exterior Lighting Rig
+  const hemiLight = new THREE.HemisphereLight(0xffdfb8, 0x241914, MOODS[0].ambient);
   scene.add(hemiLight);
 
-  // Single Primary Shadow-Casting Light (1024px desktop / 512px mobile -> 4x faster than multi-shadow passes!)
-  const moonDirLight = new THREE.DirectionalLight(0x9ac4f6, 1.35);
+  // Single Primary Cool 7200K Moonlight Key Light (Shadow-casting on desktop only; mobile uses baked AO!)
+  const moonDirLight = new THREE.DirectionalLight(0x88bef8, 1.45);
   moonDirLight.position.set(2.4, 6.4, -12.5);
-  moonDirLight.castShadow = true;
-  moonDirLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
+  moonDirLight.castShadow = !isMobile;
+  moonDirLight.shadow.mapSize.set(1024, 1024);
   moonDirLight.shadow.camera.near = 1;
   moonDirLight.shadow.camera.far = 26;
   moonDirLight.shadow.camera.left = -7.5;
@@ -83,19 +102,6 @@ async function bootstrap() {
   moonDirLight.shadow.camera.bottom = -2.5;
   moonDirLight.shadow.bias = -0.0014;
   scene.add(moonDirLight);
-
-  // Post-processing: Half-Res UnrealBloom on desktop; direct zero-overhead rendering on mobile for 60fps!
-  let useBloom = !isMobile;
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(Math.floor(window.innerWidth / 2), Math.floor(window.innerHeight / 2)),
-    MOODS[0].bloom,
-    0.45,
-    0.86
-  );
-  composer.addPass(bloomPass);
-  composer.addPass(new OutputPass());
 
   setProgress(56);
 
@@ -150,7 +156,8 @@ async function bootstrap() {
     renderer.domElement,
     physics,
     (onSoftSurface) => audio.playFootstep(onSoftSurface),
-    (pct) => uiRef?.updateZoomReadout(pct)
+    (pct) => uiRef?.updateZoomReadout(pct),
+    clientToStage
   );
   // Unlock Web Audio SFX silently on first user gesture so footsteps & chimes always work!
   const unlockOnce = () => {
@@ -168,6 +175,7 @@ async function bootstrap() {
 
   const app = {
     config,
+    clientToStage,
     toggleSitSofa() {
       seatedOnSofa = !seatedOnSofa;
       if (seatedOnSofa) {
@@ -202,9 +210,8 @@ async function bootstrap() {
       renderer.toneMappingExposure = m.exposure;
       hemiLight.intensity = m.ambient;
       furniture.chandelierLight.intensity = m.chand;
-      bloomPass.strength = m.bloom;
-      moonDirLight.color.setHex(m.key === 'aurora' ? 0x62e6c0 : 0x88b4e8);
-      moonDirLight.intensity = m.key === 'aurora' ? 1.45 : 0.95;
+      moonDirLight.color.setHex(m.key === 'aurora' ? 0x62e6c0 : 0x88bef8);
+      moonDirLight.intensity = m.key === 'aurora' ? 1.75 : 1.45;
       audio.playMagicSparkle();
       return m.label;
     },
@@ -269,9 +276,9 @@ async function bootstrap() {
   const pointer = new THREE.Vector2();
 
   function pickInteractive(clientX, clientY) {
-    const rect = renderer.domElement.getBoundingClientRect();
-    pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    const pt = clientToStage(clientX, clientY);
+    pointer.x = (pt.x / stage.width) * 2 - 1;
+    pointer.y = -(pt.y / stage.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(interactives, false);
     if (!hits.length) return null;
@@ -279,6 +286,7 @@ async function bootstrap() {
       meta: hits[0].object.userData.interactive,
       point: hits[0].point.clone(),
       object: hits[0].object,
+      stagePt: pt,
     };
   }
 
@@ -287,7 +295,7 @@ async function bootstrap() {
     const hitRes = pickInteractive(e.clientX, e.clientY);
     if (hitRes) {
       container.style.cursor = 'pointer';
-      ui.showHover(hitRes.meta.label, e.clientX, e.clientY);
+      ui.showHover(hitRes.meta.label, hitRes.stagePt.x, hitRes.stagePt.y);
     } else {
       container.style.cursor = 'grab';
       ui.showHover(null);
@@ -308,17 +316,18 @@ async function bootstrap() {
         bursts.emit(hitPoint, { count: 45, speed: 1.8, upBias: 0.9, size: 0.14 });
         const blessings = app.config.treeBlessings || ['✨ 平安喜乐 · 岁岁常欢愉'];
         const blessingText = blessings[(combo - 1 + Math.floor(Math.random() * blessings.length)) % blessings.length];
-        ui.spawnFloatingBlessing(blessingText, e.clientX, e.clientY);
+        ui.spawnFloatingBlessing(blessingText, hitRes.stagePt.x, hitRes.stagePt.y);
         if (combo >= 4) {
           ui.showToast(`🔔 连击 ×${combo}！漫天金色铃铛与祝福正在坠落`, 1900);
         }
         break;
       }
       case 'light-toggle': {
+        const fairyLabel = christmasTree.cycleFairyMode();
         const label = app.cycleMood();
         document.getElementById('mood-label').textContent = label;
         bursts.emit(hitPoint, { count: 70, colors: [0xffe9a8, 0x8ef2ff, 0xffffff], speed: 2.2 });
-        ui.showToast(`✨ 树顶星已点亮 · 氛围切换为「${label}」`);
+        ui.showToast(`✨ 彩灯切换为「${fairyLabel}」· 室内氛围：${label}`);
         break;
       }
       case 'photo':
@@ -587,30 +596,35 @@ async function bootstrap() {
         bursts.emit(hitPoint, { count: 75, colors: [0xff9a3c, 0xffe296, 0xe8483c], speed: 1.9, upBias: 1.6 });
         ui.showToast('🏮 中式暖光宫灯已点亮，窗外同时升起 6 盏许愿孔明灯！', 3600);
         break;
-      case 'window-wish':
+      case 'window-wish': {
+        const isHeavy = estateRoom.toggleSnowIntensity();
         estateRoom.triggerWishMeteorShower();
         audio.playMagicSparkle(true);
-        ui.showToast('🌠 盛大流星雨已降临！5 只奔跑驯鹿正拉着圣诞雪橇飞过窗外月空 🦌🎅', 4200);
+        ui.showToast(
+          isHeavy
+            ? '❄️ 切换为「鹅毛大雪」+ 14 道流星雨与奔跑驯鹿雪橇飞越月空！'
+            : '🌠 切换为「轻雪漫舞」+ 流星雨与圣诞驯鹿巡航 🦌🎅',
+          4200
+        );
         break;
+      }
     }
   });
 
-  // 7. Resize Handling (Seamless Desktop & Mobile Orientation Switch)
-  window.addEventListener('resize', () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    camera.aspect = w / h;
+  // 7. Resize & Orientation Handling (Seamless Auto-Forced Mobile Landscape!)
+  function handleStageResize() {
+    stage = computeStageMetrics();
+    camera.aspect = stage.width / stage.height;
     camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    composer.setSize(w, h);
-    bloomPass.setSize(Math.floor(w / 2), Math.floor(h / 2));
-  });
+    renderer.setSize(stage.width, stage.height);
+  }
+  window.addEventListener('resize', handleStageResize);
+  window.addEventListener('orientationchange', () => setTimeout(handleStageResize, 120));
 
-  // 8. Main Animation Loop with Auto-FPS Smoothness Protection!
+  // 8. Main Animation Loop (Zero-Bloom Direct ACESFilmic 60fps Mobile Rendering!)
   const clock = new THREE.Clock();
   let fpsFrames = 0;
   let fpsAccum = 0;
-  let lowFpsStreak = 0;
   window.__ESTATE_FPS__ = 60;
 
   function animate() {
@@ -619,20 +633,10 @@ async function bootstrap() {
     const elapsed = clock.elapsedTime;
     const moodKey = MOODS[moodIndex].key;
 
-    // Rolling FPS monitor (auto-disables post-bloom on slower GPUs to guarantee silky smoothness!)
     fpsFrames++;
     fpsAccum += dt;
     if (fpsAccum >= 1.0) {
-      const currFps = Math.round(fpsFrames / fpsAccum);
-      window.__ESTATE_FPS__ = currFps;
-      if (currFps < 30 && useBloom) {
-        lowFpsStreak++;
-        if (lowFpsStreak >= 2) {
-          useBloom = false; // Instant zero-lag fallback!
-        }
-      } else {
-        lowFpsStreak = 0;
-      }
+      window.__ESTATE_FPS__ = Math.round(fpsFrames / fpsAccum);
       fpsFrames = 0;
       fpsAccum = 0;
     }
@@ -644,11 +648,7 @@ async function bootstrap() {
     christmasTree.update(elapsed, dt, moodKey, zeroGravity);
     bursts.update(dt);
 
-    if (useBloom) {
-      composer.render();
-    } else {
-      renderer.render(scene, camera);
-    }
+    renderer.render(scene, camera);
   }
   animate();
 

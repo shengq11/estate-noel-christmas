@@ -81,6 +81,20 @@ export function buildFurnitureAndDecor(scene, textures, registerInteractive) {
     side: THREE.DoubleSide,
   });
 
+  // Helper: Zero-Cost Baked Contact Shadow / AO Decal under furniture & props (eliminates floating feel on mobile!)
+  const aoMat = new THREE.MeshBasicMaterial({
+    map: textures.contactShadow,
+    transparent: true,
+    opacity: 0.68,
+    depthWrite: false,
+  });
+  const addContactShadow = (parent, w, d, y = 0.016) => {
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(w, d), aoMat);
+    ao.rotation.x = -Math.PI / 2;
+    ao.position.y = y;
+    parent.add(ao);
+  };
+
   // --- 1. Expansive Vintage Persian / Oushak Area Rug ---
   const rug = new THREE.Mesh(
     new THREE.BoxGeometry(6.6, 0.026, 5.0),
@@ -95,6 +109,7 @@ export function buildFurnitureAndDecor(scene, textures, registerInteractive) {
   sofa.position.set(1.35, 0, 3.18);
   sofa.rotation.y = Math.PI + 0.04;
   root.add(sofa);
+  addContactShadow(sofa, 3.55, 1.48, 0.028);
 
   const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.22, 1.08), matWalnut);
   sofaBase.position.y = 0.22;
@@ -175,6 +190,7 @@ export function buildFurnitureAndDecor(scene, textures, registerInteractive) {
     chair.position.set(x, 0, z);
     chair.rotation.y = rotY;
     root.add(chair);
+    addContactShadow(chair, 1.28, 1.22, 0.028);
 
     // Base frame + plump rounded seat cushion
     const base = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.16, 0.88), matCognacLeather);
@@ -470,6 +486,7 @@ export function buildFurnitureAndDecor(scene, textures, registerInteractive) {
   const table = new THREE.Group();
   table.position.set(1.38, 0, 0.68);
   root.add(table);
+  addContactShadow(table, 2.85, 1.72, 0.029);
 
   const tableTop = new THREE.Mesh(createRoundedBoxGeometry(2.45, 0.075, 1.38, 0.025, 3), matMarble);
   tableTop.position.y = 0.46;
@@ -1398,6 +1415,7 @@ export function buildFurnitureAndDecor(scene, textures, registerInteractive) {
     bg.position.set(bs.x, 0, bs.z);
     bg.rotation.y = bs.ry;
     root.add(bg);
+    addContactShadow(bg, 0.56, 0.42, 0.029);
 
     const bagMat = new THREE.MeshStandardMaterial({
       color: bs.col,
